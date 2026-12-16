@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#00463c">
+<link rel="manifest" href="manifest.webmanifest">
+<title>Agent Office</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0f1513);--ink:light-dark(#10201b,#e9f1ec);--mute:light-dark(#4d5f58,#a5b6ae);
+--floor:light-dark(#00463c,#002b25);--wall:light-dark(#f4f8f6,#c9d8d1);--lime:#e6f5c8;--glow:#c8ef7a;--coral:#ff6f59;
+--oak:light-dark(#efe3cc,#2e2a23);--seam:light-dark(#e0d1b4,#353027);--desk:light-dark(#e8d5b0,#3a342b);--card:light-dark(#fff,#18201d);--rule:light-dark(#dfe5e2,#2a3531)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}
+header{background:var(--floor);color:#fff;padding:24px 16px 16px}.wrap{max-width:1200px;margin:0 auto}
+h1{margin:0 0 6px;font-size:clamp(28px,4vw,42px)}.counts{display:flex;flex-wrap:wrap;gap:6px 20px;color:var(--lime)}.counts b{color:#fff;font-size:20px;margin-right:4px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}button{font:inherit;border:0;border-radius:8px;padding:8px 14px;cursor:pointer;background:var(--glow);color:#10201b;font-weight:600}
+button.ghost{background:transparent;color:inherit;border:1px solid currentColor}button.no{background:var(--coral);color:#fff}
+main{background:var(--floor);padding:16px 16px 48px;min-height:70vh;background-image:radial-gradient(#ffffff10 1px,transparent 1.4px);background-size:22px 22px}
+.building{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,520px),1fr));gap:24px;border:10px solid var(--wall);border-radius:6px;padding:20px}
+.dept{border:7px solid var(--wall);padding:14px;background:repeating-linear-gradient(90deg,var(--oak) 0 46px,var(--seam) 46px 47px)}
+.dept h2{margin:0 0 10px;font-size:18px;display:flex;align-items:center;gap:8px}.dept h2 i{width:14px;height:14px;border-radius:4px}
+.row{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:10px}
+.desk{position:relative;background:var(--desk);border-radius:8px;padding:10px;box-shadow:0 3px 0 #0003;transition:transform .6s}
+.desk.head{border:2px solid var(--ink)}.desk .name{font-weight:700}.desk .role,.desk .step{font-size:13px;color:var(--mute)}
+.st{font-size:12px;font-weight:700;text-transform:uppercase}.st.working{color:#2b8a3e}.st.blocked{color:var(--coral)}.st.done{color:#1c7ed6}.st.idle{color:var(--mute)}
+.prog{height:6px;background:#0002;border-radius:3px;margin-top:6px}.prog span{display:block;height:100%;background:#2b8a3e;border-radius:3px}
+.ask{margin-top:8px;background:var(--card);border-radius:6px;padding:8px;font-size:13px}.ask div{display:flex;gap:6px;margin-top:6px}
+.acts{display:flex;gap:4px;margin-top:8px;flex-wrap:wrap}.acts button{padding:3px 8px;font-size:12px}
+.walk{animation:walk 1.2s}@keyframes walk{50%{transform:translateY(-30px) scale(1.05)}}
+dialog{border:0;border-radius:12px;background:var(--card);color:var(--ink);width:min(92vw,440px)}dialog label{display:block;margin:8px 0 2px;font-size:14px}
+dialog input,dialog select,dialog textarea{width:100%;font:inherit;padding:6px;border:1px solid var(--rule);border-radius:6px;background:var(--bg);color:var(--ink)}
+#log{max-width:1200px;margin:16px auto;padding:0 16px}#log li{font-size:14px;color:var(--mute)}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+<h1 id="title">Agent Office</h1>
+<div class="counts" id="counts"></div>
+<div class="bar">
+<button onclick="openHire()">Hire an agent</button>
+<button class="ghost" onclick="addDept()">Add department</button>
+<button class="ghost" onclick="renameOffice()">Rename office</button>
+<button class="ghost" onclick="exportData()">Export</button>
+<button class="ghost" onclick="importData()">Import</button>
+<button class="ghost" onclick="if(confirm('Reset this office to the sample?')){localStorage.removeItem(KEY);load();render()}">Reset</button>
+</div></div></header>
+<main><div class="building" id="building"></div></main>
+<section id="log"><h3>Latest moves</h3><ul id="moves"></ul></section>
+
+<dialog id="hire"><form method="dialog" onsubmit="hire(event)">
+<h3>Hire an agent</h3>
+<label>Name<input name="name" required></label>
+<label>Role<input name="role" required placeholder="e.g. Researcher"></label>
+<label>Department<select name="dept" id="deptSel"></select></label>
+<label>Reports to<select name="parent" id="parentSel"></select></label>
+<label>Task<textarea name="task" rows="3"></textarea></label>
+<div class="acts"><button>Hire</button><button type="button" class="ghost" onclick="hire_.close()">Cancel</button></div>
+</form></dialog>
+
+<script>
+const KEY='agent-office-v1';let S;
+const sample=()=>({title:'My Agent Office',depts:[{id:'d1',name:'Product',color:'#c8ef7a'},{id:'d2',name:'Design',color:'#9fd3e0'}],
+agents:[{id:'a1',name:'Planner',role:'Head of product',dept:'d1',parent:null,status:'working',progress:40,step:'Writing the plan'},
+{id:'a2',name:'Researcher',role:'Market research',dept:'d1',parent:'a1',status:'blocked',progress:70,step:'Needs a decision',ask:{q:'Use survey data from 2025?',options:['Approve','Reject']}},
+{id:'a3',name:'Designer',role:'Head of design',dept:'d2',parent:null,status:'idle',progress:0,step:'Waiting for brief'}],moves:[]});
+const load=()=>{try{S=JSON.parse(localStorage.getItem(KEY))}catch{}S=S||sample()};
+const save=()=>localStorage.setItem(KEY,JSON.stringify(S));
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Math.random().toString(36).slice(2,9);
+const move=t=>{S.moves.unshift({t,at:Date.now()});S.moves=S.moves.slice(0,30)};
+function deskHtml(a){return `<div class="desk ${a.parent?'':'head'}" id="desk-${a.id}">
+<div class="name">${esc(a.name)}</div><div class="role">${esc(a.role)}</div>
+<div class="st ${a.status}">${a.status}</div><div class="step">${esc(a.step)}</div>
+<div class="prog"><span style="width:${a.progress}%"></span></div>
+${a.ask?`<div class="ask">${esc(a.ask.q)}<div><button onclick="answer('${a.id}',1)">Approve</button><button class="no" onclick="answer('${a.id}',0)">Reject</button></div></div>`:''}
+<div class="acts"><button class="ghost" onclick="instruct('${a.id}')">Instruct</button><button class="ghost" onclick="progress('${a.id}')">Update</button>
+<button class="ghost" onclick="ask('${a.id}')">Ask</button>${a.parent?`<button class="ghost" onclick="brief('${a.id}')">Brief head</button>`:''}<button class="ghost" onclick="fire('${a.id}')">✕</button></div></div>`}
+function render(){document.getElementById('title').textContent=S.title;document.title=S.title;
+const c=k=>S.agents.filter(a=>a.status===k).length;
+document.getElementById('counts').innerHTML=`<span><b>${S.agents.length}</b>agents</span><span><b>${c('working')}</b>working</span><span><b>${c('blocked')}</b>need you</span><span><b>${c('done')}</b>done</span>`;
+document.getElementById('building').innerHTML=S.depts.map(d=>{const heads=S.agents.filter(a=>a.dept===d.id&&!a.parent);
+return `<section class="dept"><h2><i style="background:${esc(d.color)}"></i>${esc(d.name)}</h2>${heads.map(h=>deskHtml(h)+`<div class="row">${S.agents.filter(a=>a.parent===h.id).map(deskHtml).join('')}</div>`).join('')||'<p>No agents yet.</p>'}</section>`}).join('');
+document.getElementById('moves').innerHTML=S.moves.map(m=>`<li>${new Date(m.at).toLocaleString()} · ${esc(m.t)}</li>`).join('')||'<li>Nothing yet.</li>'}
+const A=id=>S.agents.find(a=>a.id===id);const upd=()=>{save();render()};
+function answer(id,ok){const a=A(id);move(`${a.name}: "${a.ask.q}" ${ok?'approved':'rejected'}`);delete a.ask;a.status='working';a.step=ok?'Approved, carrying on':'Rejected, rethinking';upd()}
+function instruct(id){const a=A(id),t=prompt(`Instruction for ${a.name}:`);if(!t)return;a.step=t;a.status='working';move(`You told ${a.name}: ${t}`);upd()}
+function progress(id){const a=A(id),p=prompt('Progress 0-100:',a.progress);if(p===null)return;a.progress=Math.max(0,Math.min(100,+p||0));a.status=a.progress>=100?'done':'working';if(a.status==='done')move(`${a.name} finished`);upd()}
+function ask(id){const a=A(id),q=prompt(`Question ${a.name} needs answered:`);if(!q)return;a.ask={q};a.status='blocked';move(`${a.name} asks: ${q}`);upd()}
+function brief(id){const a=A(id),h=A(a.parent);move(`${a.name} briefed ${h.name}`);save();const el=document.getElementById('desk-'+id);el.classList.add('walk');setTimeout(render,1200)}
+function fire(id){if(!confirm('Remove this agent?'))return;S.agents=S.agents.filter(a=>a.id!==id&&a.parent!==id);upd()}
+const hire_=document.getElementById('hire');
+function openHire(){if(!S.depts.length)return alert('Add a department first.');document.getElementById('deptSel').innerHTML=S.depts.map(d=>`<option value="${d.id}">${esc(d.name)}</option>`).join('');
+document.getElementById('parentSel').innerHTML='<option value="">Nobody (head of department)</option>'+S.agents.filter(a=>!a.parent).map(a=>`<option value="${a.id}">${esc(a.name)}</option>`).join('');hire_.showModal()}
+function hire(e){const f=new FormData(e.target),p=f.get('parent')||null;const a={id:uid(),name:f.get('name'),role:f.get('role'),dept:p?A(p).dept:f.get('dept'),parent:p,status:'idle',progress:0,step:f.get('task')||'Just hired'};S.agents.push(a);move(`Hired ${a.name} (${a.role})`);e.target.reset();upd()}
+function addDept(){const n=prompt('Department name:');if(!n)return;const cols=['#c8ef7a','#9fd3e0','#ffb86b','#d0a8ff','#ff8fa3'];S.depts.push({id:uid(),name:n,color:cols[S.depts.length%cols.length]});upd()}
+function renameOffice(){const n=prompt('Office name:',S.title);if(n){S.title=n;upd()}}
+function exportData(){const b=new Blob([JSON.stringify(S,null,2)],{type:'application/json'});const l=document.createElement('a');l.href=URL.createObjectURL(b);l.download='agent-office.json';l.click()}
+function importData(){const i=document.createElement('input');i.type='file';i.accept='.json';i.onchange=async()=>{try{S=JSON.parse(await i.files[0].text());upd()}catch{alert('That file could not be read.')}};i.click()}
+load();render();
+if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');
+</script>
+</body></html>
