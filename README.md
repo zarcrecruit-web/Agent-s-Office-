@@ -1,7 +1,15 @@
 # Agent Office
 
-A free web app that shows your AI agents as desks in a top-down office: departments as rooms, a head desk with sub-agents below it, status, progress, approval cards, instructions and hiring.
+**Live:** https://zarcrecruit-web.github.io/Agent-s-Office-/
 
-Everything is saved in your own browser (localStorage). Nothing is sent to a server. Use Export/Import to move your office between devices.
+See every Claude agent in your projects as a desk in a live office.
 
-**Install on iPhone:** open the site in Safari, tap Share, then "Add to Home Screen".
+1. Open the site and sign in to Claude.
+2. Copy the setup message and paste it into a chat in your Claude project. Claude builds your own private office page and connects that project.
+3. Paste the office link back on the site, so it opens your office next time.
+
+Each person's office lives in their own Claude account, so desks are private to their owner. The site itself stores only the office link, in your browser.
+
+`demo.html` is a no-sign-in demo office saved in your browser.
+
+**Install on iPhone:** Safari → Share → Add to Home Screen.
