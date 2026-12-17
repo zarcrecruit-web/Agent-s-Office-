@@ -47,7 +47,10 @@ input{font:inherit}.small{font-size:14px;color:var(--mute)}#msg{font-size:14px;c
 
 <section class="step" id="s2">
 <h2><span class="n"><span>2</span></span>Link your project</h2>
-<p>Open the Claude project you want in the office, start a new chat in it, and paste this message. Claude builds your private office and connects that project's agents to it.</p>
+<p><b>Already have an office?</b> Paste its link here first, so the message connects to it instead of building a new one.</p>
+<input id="have" placeholder="https://claude.ai/artifact/... (leave empty for a new office)" inputmode="url" oninput="setPrompt()">
+<p id="mode" class="small"></p>
+<p>Then open the Claude project you want in the office, start a new chat in it, and paste this message.</p>
 <textarea id="prompt" rows="9" readonly></textarea>
 <button class="btn" onclick="copyPrompt()">Copy message</button>
 <a class="btn ghost" href="https://claude.ai/projects" target="_blank" rel="noopener">Open my Claude projects</a>
@@ -75,7 +78,15 @@ const PROMPT = `Please build me an "Agent office" and connect this project to it
 3. Connect this project now: one desk per thread, kept in sync by an hourly scheduled sync that never expires or deletes itself. On each sync, start requested hires, pass answers and instructions to the right thread (steps that can't be undone still need my tap on the real card), and update the desks.
 
 4. When it's live, reply with the office link.`;
-document.getElementById("prompt").value = PROMPT;
+const CONNECT = l => `Please connect this project to my existing Agent office: ${l} . Do NOT create a new office or artifact. Open that artifact (read it with read_artifact using the link) and use db_write on that same artifact, always passing ifVersion when a document already exists. Set projects/<this project's id> to {name: <this project's name>}. Keep one desk per thread at p/<this project's id>/agents/<thread id> with {order, name, title, state (working, review_ready, blocked, done), progress, done, total, step, updatedAt, color, thread, dept (Leadership, Engineering, Design, Research or Operations), parent}. When a thread posts a decision card, add ask {id, q, options: [{label, consequence}], recommended, irreversible} to its desk and remove it once answered. Also write p/<this project's id>/meta/sync {at}. Run an hourly sync that never expires or deletes itself. On each sync, handle p/<this project's id>/hires (state requested), answers (no relayed field; steps that can't be undone still need my tap on the real card), instructions (state new) and meta/request. Write nothing else in that store. Reply when the desks show in the office.`;
+let cur = PROMPT;
+function setPrompt(){
+  const h = document.getElementById("have"), v = h.value.trim(), ok = okLink(v);
+  cur = ok ? CONNECT(v) : PROMPT;
+  document.getElementById("prompt").value = cur;
+  document.getElementById("mode").textContent = ok ? "This message links the project to your existing office." : v ? "That isn't a claude.ai link yet." : "No link: the message builds a new office.";
+  if (ok && !okLink(st.link)) { st.link = v; st.s3 = true; save(); draw(); }
+}
 const K = "agent-office-setup";
 let st = {}; try { st = JSON.parse(localStorage.getItem(K)) || {}; } catch {}
 const save = () => localStorage.setItem(K, JSON.stringify(st));
@@ -88,7 +99,7 @@ function draw(){
 function mark(id){ st[id] = true; save(); draw(); }
 async function copyPrompt(){
   const m = document.getElementById("msg");
-  try { await navigator.clipboard.writeText(PROMPT); m.textContent = "Copied. Paste it in a new chat inside your Claude project."; }
+  try { await navigator.clipboard.writeText(cur); m.textContent = "Copied. Paste it in a new chat inside your Claude project."; }
   catch { const t = document.getElementById("prompt"); t.focus(); t.select(); m.textContent = "Select all and copy it by hand."; }
   mark("s2");
 }
@@ -100,6 +111,7 @@ function saveLink(){
 }
 function forget(){ delete st.link; delete st.s3; save(); draw(); }
 draw();
+document.getElementById("have").value = st.link || ""; setPrompt();
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
 </script>
 </body>
