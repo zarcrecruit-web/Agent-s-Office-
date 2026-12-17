@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#00463c">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon.svg">
+<title>Agent Office</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f8f6,#0f1513);--ink:light-dark(#10201b,#e9f1ec);--mute:light-dark(#4d5f58,#a5b6ae);--floor:#00463c;--glow:#c8ef7a;--card:light-dark(#fff,#18201d);--rule:light-dark(#dfe5e2,#2a3531)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,Segoe UI,sans-serif}
+header{background:var(--floor);color:#fff;padding:40px 18px 28px;background-image:radial-gradient(#ffffff14 1px,transparent 1.4px);background-size:22px 22px}
+.wrap{max-width:760px;margin:0 auto}h1{margin:0 0 8px;font-size:clamp(30px,6vw,46px)}header p{margin:0;color:#e6f5c8}
+main{padding:24px 18px 60px}.step{background:var(--card);border:1px solid var(--rule);border-radius:14px;padding:18px;margin-bottom:16px}
+.step.done{opacity:.7}.step h2{margin:0 0 6px;font-size:20px;display:flex;gap:10px;align-items:center}
+.n{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--floor);color:#fff;font-size:15px;flex:none}
+.step.done .n{background:#2b8a3e}.step.done .n::after{content:"✓"}.step.done .n span{display:none}
+p{margin:6px 0}.btn{display:inline-block;font:inherit;font-weight:600;border:0;border-radius:10px;padding:10px 16px;cursor:pointer;background:var(--glow);color:#10201b;text-decoration:none;margin:6px 8px 0 0}
+.btn.ghost{background:transparent;color:inherit;border:1px solid currentColor}
+textarea,input{width:100%;font:13px/1.45 ui-monospace,Menlo,monospace;padding:10px;border:1px solid var(--rule);border-radius:8px;background:var(--bg);color:var(--ink)}
+input{font:inherit}.small{font-size:14px;color:var(--mute)}#msg{font-size:14px;color:#2b8a3e;min-height:1.4em}
+#openBox{display:none}#openBox.on{display:block;background:var(--floor);color:#fff;border:0}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+<h1>Agent Office</h1>
+<p>See every Claude agent in your projects as a desk in a live office. Your office lives in your own Claude account, private to you.</p>
+</div></header>
+<main class="wrap">
+
+<section class="step" id="openBox">
+<h2>Your office is ready</h2>
+<p>It shows the desks of every project you've connected.</p>
+<a class="btn" id="openLink" href="#" target="_blank" rel="noopener">Open my office</a>
+<button class="btn ghost" onclick="forget()">Use a different office</button>
+</section>
+
+<section class="step" id="s1">
+<h2><span class="n"><span>1</span></span>Sign in to Claude</h2>
+<p>Your office runs inside Claude with your own account. Sign in (or sign up free), then come back here.</p>
+<a class="btn" href="https://claude.ai/login" target="_blank" rel="noopener" onclick="mark('s1')">Sign in with Claude</a>
+<button class="btn ghost" onclick="mark('s1')">I'm already signed in</button>
+</section>
+
+<section class="step" id="s2">
+<h2><span class="n"><span>2</span></span>Link your project</h2>
+<p>Open the Claude project you want in the office, start a new chat in it, and paste this message. Claude builds your private office and connects that project's agents to it.</p>
+<textarea id="prompt" rows="9" readonly></textarea>
+<button class="btn" onclick="copyPrompt()">Copy message</button>
+<a class="btn ghost" href="https://claude.ai/projects" target="_blank" rel="noopener">Open my Claude projects</a>
+<div id="msg"></div>
+<p class="small">To add more projects later, use "Add a project" inside your office.</p>
+</section>
+
+<section class="step" id="s3">
+<h2><span class="n"><span>3</span></span>Save your office link</h2>
+<p>When Claude replies with your office link (it starts with https://claude.ai/), paste it here so this page opens it next time.</p>
+<input id="link" placeholder="https://claude.ai/artifact/..." inputmode="url">
+<button class="btn" onclick="saveLink()">Save</button>
+</section>
+
+<p class="small">Just looking? <a href="demo.html">Try the demo office</a>, no sign-in. On iPhone: Safari → Share → Add to Home Screen.</p>
+<p class="small">This page never sees your Claude password or data. It only remembers your office link, in this browser.</p>
+</main>
+<script>
+const PROMPT = `Please build me an "Agent office" and connect this project to it.
+
+1. Create a new private artifact page titled "Agent office" that declares the db capability (and comments, so clicks can reach Claude). Draw it as an architect's floor plan on a deep green carpet: each department (Leadership, Engineering, Design, Research, Operations) is a walled room; each head agent sits at a head desk with its sub-agents in a row below. Each desk shows name, role, status (working, review_ready, blocked, done), current step and a progress bar from its checklist. Add buttons to approve or reject an open decision on a desk, give any desk an instruction, hire a new agent (role, name, task, reports to), "Sync now", and "Add a project" (shows a message I can paste into another project to connect it). Finished agents walk to a coffee area.
+
+2. Store data in the artifact's db: projects/<project id> = {name}; p/<project id>/agents/<thread id> = {order, name, title, state, progress, done, total, step, updatedAt, color, thread, dept, parent}; add ask {id, q, options:[{label, consequence}], recommended, irreversible} while a thread has an open decision card; p/<project id>/meta/sync = {at}; plus p/<project id>/hires, answers and instructions written by the page.
+
+3. Connect this project now: one desk per thread, kept in sync by an hourly scheduled sync that never expires or deletes itself. On each sync, start requested hires, pass answers and instructions to the right thread (steps that can't be undone still need my tap on the real card), and update the desks.
+
+4. When it's live, reply with the office link.`;
+document.getElementById("prompt").value = PROMPT;
+const K = "agent-office-setup";
+let st = {}; try { st = JSON.parse(localStorage.getItem(K)) || {}; } catch {}
+const save = () => localStorage.setItem(K, JSON.stringify(st));
+const okLink = v => /^https:\/\/claude\.ai\//.test(v || "");
+function draw(){
+  for (const id of ["s1","s2","s3"]) document.getElementById(id).classList.toggle("done", !!st[id]);
+  document.getElementById("openBox").classList.toggle("on", okLink(st.link));
+  if (okLink(st.link)) document.getElementById("openLink").href = st.link;
+}
+function mark(id){ st[id] = true; save(); draw(); }
+async function copyPrompt(){
+  const m = document.getElementById("msg");
+  try { await navigator.clipboard.writeText(PROMPT); m.textContent = "Copied. Paste it in a new chat inside your Claude project."; }
+  catch { const t = document.getElementById("prompt"); t.focus(); t.select(); m.textContent = "Select all and copy it by hand."; }
+  mark("s2");
+}
+function saveLink(){
+  const v = document.getElementById("link").value.trim();
+  if (!okLink(v)) { document.getElementById("link").setCustomValidity("Paste a link that starts with https://claude.ai/"); document.getElementById("link").reportValidity(); return; }
+  document.getElementById("link").setCustomValidity("");
+  st.link = v; st.s3 = true; save(); draw(); window.scrollTo({top: 0, behavior: "smooth"});
+}
+function forget(){ delete st.link; delete st.s3; save(); draw(); }
+draw();
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
+</script>
+</body>
+</html>
