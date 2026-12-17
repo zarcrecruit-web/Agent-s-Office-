@@ -47,8 +47,8 @@ input{font:inherit}.small{font-size:14px;color:var(--mute)}#msg{font-size:14px;c
 
 <section class="step" id="s2">
 <h2><span class="n"><span>2</span></span>Link your project</h2>
-<p><b>Already have an office?</b> Paste its link here first, so the message connects to it instead of building a new one.</p>
-<input id="have" placeholder="https://claude.ai/artifact/... (leave empty for a new office)" inputmode="url" oninput="setPrompt()">
+<p>The message connects your project to the main Agent Office. Only change this if you use a different office.</p>
+<input id="have" placeholder="Leave empty to use the main Agent Office" inputmode="url" oninput="setPrompt()">
 <p id="mode" class="small"></p>
 <p>Then open the Claude project you want in the office, start a new chat in it, and paste this message.</p>
 <textarea id="prompt" rows="9" readonly></textarea>
@@ -79,12 +79,13 @@ const PROMPT = `Please build me an "Agent office" and connect this project to it
 
 4. When it's live, reply with the office link.`;
 const CONNECT = l => `Please connect this project to my existing Agent office: ${l} . Do NOT create a new office or artifact. Open that artifact (read it with read_artifact using the link) and use db_write on that same artifact, always passing ifVersion when a document already exists. Set projects/<this project's id> to {name: <this project's name>}. Keep one desk per thread at p/<this project's id>/agents/<thread id> with {order, name, title, state (working, review_ready, blocked, done), progress, done, total, step, updatedAt, color, thread, dept (Leadership, Engineering, Design, Research or Operations), parent}. When a thread posts a decision card, add ask {id, q, options: [{label, consequence}], recommended, irreversible} to its desk and remove it once answered. Also write p/<this project's id>/meta/sync {at}. Run an hourly sync that never expires or deletes itself. On each sync, handle p/<this project's id>/hires (state requested), answers (no relayed field; steps that can't be undone still need my tap on the real card), instructions (state new) and meta/request. Write nothing else in that store. Reply when the desks show in the office.`;
+const MAIN = "https://claude.ai/artifact/BETTFeJrtk2KV62soduzS8";
 let cur = PROMPT;
 function setPrompt(){
   const h = document.getElementById("have"), v = h.value.trim(), ok = okLink(v);
-  cur = ok ? CONNECT(v) : PROMPT;
+  cur = CONNECT(ok ? v : MAIN);
   document.getElementById("prompt").value = cur;
-  document.getElementById("mode").textContent = ok ? "This message links the project to your existing office." : v ? "That isn't a claude.ai link yet." : "No link: the message builds a new office.";
+  document.getElementById("mode").textContent = ok ? "This message links the project to your existing office." : "This message links the project to the main Agent Office.";
   if (ok && !okLink(st.link)) { st.link = v; st.s3 = true; save(); draw(); }
 }
 const K = "agent-office-setup";
